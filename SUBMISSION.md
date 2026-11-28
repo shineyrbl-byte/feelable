@@ -49,7 +49,7 @@ Photos are everywhere, and for blind and low-vision people they're mostly locked
 Timing on a MacBook in Chrome: depth 0.3–1.3 s (GPU), objects 6–7.6 s (CPU).
 
 ## How we tested it
-- **14 unit tests:**
+- **13 unit tests:**
   - tactile levels and flattened background
   - ridges on the near side of an edge, including a regression test that outlines survive smoothing
   - Braille cells, capital and number signs
