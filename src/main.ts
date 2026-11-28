@@ -25,13 +25,15 @@ type State = {
   timings: { depth?: number; objects?: number };
   error: string;
   speakNames: boolean;
+  ready: boolean;
 };
 
 const S: State = {
   img: null, name: 'photo', depth: null, items: [], tactile: null, opts: { ...DEFAULTS },
   widthMm: PLATE_DEFAULTS.widthMm, reliefMm: PLATE_DEFAULTS.reliefMm, label: '', labelTouched: false,
-  view: 'photo', busy: '', timings: {}, error: '', speakNames: true,
+  view: 'photo', busy: '', timings: {}, error: '', speakNames: true, ready: false,
 };
+let run = 0; // each new photo gets a token; results from an older photo are ignored
 const feeler = new Feeler();
 let preview: Preview | null = null;
 
@@ -149,10 +151,17 @@ async function useImage(src: string, name: string) {
   const img = new Image();
   img.src = src;
   try { await img.decode(); } catch { status('That file couldn’t be opened as an image.'); return; }
+  const token = ++run;
+  const stale = () => token !== run;
   S.img = img;
   S.name = name.replace(/\.[a-z0-9]+$/i, '').slice(0, 40) || 'photo';
   S.labelTouched = false;
+  S.label = S.name; // until the objects are known, never show the previous photo's label
   S.items = [];
+  S.ready = false;
+  S.timings = {};
+  $('#scene').textContent = '';
+  $('#timing').textContent = '';
   $('#explore').hidden = true;
   $('#make').hidden = true;
   try {
@@ -162,6 +171,7 @@ async function useImage(src: string, name: string) {
     // the model resizes internally; a 768px copy keeps memory low on phones
     const scaled = scaledCopy(img, 768);
     const d = await estimateDepth(scaled.url);
+    if (stale()) return;
     S.depth = d;
     S.timings = { depth: d.ms };
     rebuild();
@@ -169,6 +179,7 @@ async function useImage(src: string, name: string) {
     status(`Depth ready in ${(d.ms / 1000).toFixed(1)} s. Now finding objects…`);
     await loadDetector((_, l, t) => t && status(`Depth ready. Downloading the object model… ${Math.round(l)} of ${Math.round(t)} MB`));
     const o = await detectObjects(scaled.url, scaled.w, scaled.h);
+    if (stale()) return;
     S.items = o.items;
     S.timings.objects = o.ms;
     if (!S.labelTouched) S.label = shortLabel(S.items, S.name);
@@ -176,8 +187,10 @@ async function useImage(src: string, name: string) {
     drawStage();
     updatePlate();
     status(o.items.length ? `Ready. Found ${shortLabel(o.items)}.` : 'Ready. No objects named, but the shapes are there to feel.');
+    S.ready = true;
     $('#timing').textContent = `Depth ${(S.timings.depth! / 1000).toFixed(1)} s (${depthDevice === 'webgpu' ? 'GPU' : 'CPU'}) · objects ${(o.ms / 1000).toFixed(1)} s (CPU), on this device`;
   } catch (e) {
+    if (stale()) return;
     console.error(e);
     status(`Something went wrong running the model: ${e instanceof Error ? e.message : e}. Try reloading, or another browser.`);
   }
