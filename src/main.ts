@@ -166,6 +166,7 @@ async function useImage(src: string, name: string) {
   S.timings = {};
   $('#scene').textContent = '';
   $('#timing').textContent = '';
+  $('#under').textContent = 'Touch the picture';
   $('#explore').hidden = true;
   $('#make').hidden = true;
   try {

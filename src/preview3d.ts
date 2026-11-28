@@ -8,6 +8,7 @@ export class Preview {
   private camera = new THREE.PerspectiveCamera(35, 1, 1, 2000);
   private controls: OrbitControls;
   private mesh: THREE.Mesh | null = null;
+  private size = { w: 120, d: 90 };
   private frame = 0;
 
   constructor(private el: HTMLElement) {
@@ -35,6 +36,18 @@ export class Preview {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    if (this.mesh) this.frameView();
+  }
+
+  /** Place the camera so the whole plate fits, whatever the box's aspect ratio. */
+  private frameView() {
+    const vFov = (this.camera.fov * Math.PI) / 180;
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * this.camera.aspect);
+    const fit = Math.max((this.size.w / 2) / Math.tan(hFov / 2), (this.size.d / 2) / Math.tan(vFov / 2)) * 1.25;
+    const dir = new THREE.Vector3(-0.12, 0.62, 0.78).normalize(); // above and in front, slightly from the left
+    this.camera.position.copy(dir.multiplyScalar(fit));
+    this.controls.target.set(0, 0, 0);
+    this.controls.update();
   }
 
   show(tris: Float32Array, widthMm: number, depthMm: number) {
@@ -57,11 +70,9 @@ export class Preview {
     g.rotateX(-Math.PI / 2);
     this.mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }));
     this.scene.add(this.mesh);
-    if (fresh) {
-      const d = Math.max(widthMm, depthMm);
-      this.camera.position.set(-d * 0.15, d * 0.85, d * 1.5);
-      this.controls.target.set(0, 0, 0);
-    }
+    const changed = this.size.w !== widthMm || this.size.d !== depthMm;
+    this.size = { w: widthMm, d: depthMm };
+    if (fresh || changed) this.frameView();
   }
 
   snapshot(): string { return this.renderer.domElement.toDataURL('image/png'); }
