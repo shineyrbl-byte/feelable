@@ -276,16 +276,24 @@ function drawStage() {
 
 // ---------------- feeling ----------------
 let cursor = { x: 0.5, y: 0.5 };
-function feelAt(x: number, y: number) {
+function feelAt(x: number, y: number, fromKeyboard = false) {
   const t = S.tactile;
   if (!t) return;
+  const prev = cursor;
   cursor = { x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) };
   const { w, h } = t.height;
-  const i = Math.min(h - 1, Math.floor(cursor.y * h)) * w + Math.min(w - 1, Math.floor(cursor.x * w));
-  const lvl = t.levelOf[i]!, edge = !!t.edges[i];
+  const cell = (px: number, py: number) => Math.min(h - 1, Math.floor(py * h)) * w + Math.min(w - 1, Math.floor(px * w));
+  const i = cell(cursor.x, cursor.y);
+  const lvl = t.levelOf[i]!;
+  let edge = !!t.edges[i];
+  // keyboard steps jump several cells; report an outline if the step crossed one
+  if (fromKeyboard && !edge) {
+    const n = Math.ceil(Math.hypot((cursor.x - prev.x) * w, (cursor.y - prev.y) * h));
+    for (let k = 1; k < n && !edge; k++) edge = !!t.edges[cell(prev.x + ((cursor.x - prev.x) * k) / n, prev.y + ((cursor.y - prev.y) * k) / n)];
+  }
   feeler.touch(lvl, t.levels, edge);
   const obj = objectAt(S.items, cursor.x, cursor.y);
-  const words = `${obj ? obj.label + ', ' : ''}${levelWords(lvl, t.levels)}${edge ? ', outline' : ''}`;
+  const words = `${obj ? obj.label + ', ' : ''}${levelWords(lvl, t.levels)}${edge ? (fromKeyboard && !t.edges[i] ? ', crossed an outline' : ', outline') : ''}`;
   $('#under').textContent = words;
   if (obj && S.speakNames) speak(obj.label);
 }
@@ -298,7 +306,7 @@ stage.addEventListener('pointerleave', () => feeler.stop());
 stage.addEventListener('keydown', (e) => {
   const step = e.shiftKey ? 0.1 : 0.03;
   const d: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-  if (d[e.key]) { e.preventDefault(); feeler.start(); feelAt(cursor.x + d[e.key]![0], cursor.y + d[e.key]![1]); }
+  if (d[e.key]) { e.preventDefault(); feeler.start(); feelAt(cursor.x + d[e.key]![0], cursor.y + d[e.key]![1], true); }
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); describe(); }
 });
 stage.addEventListener('blur', () => feeler.stop());
