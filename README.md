@@ -4,6 +4,8 @@
 
 **Try it → https://feelable.vercel.app** (free, no account; works best in Chrome or Edge)
 
+**▶️ Demo video (1:32) → https://youtu.be/L5pQwsOxcV4**
+
 Feelable uses two on-device AI models to turn a photo into a **tactile relief**. You can 3D-print it, with a Braille label on the base. Or you can **feel it right now** on your phone: drag a finger across the picture and the pitch rises as things get nearer, outlines click, the phone buzzes when you step up a level, and object names are spoken.
 
 Everything runs in the browser. The photo is never uploaded, and there's no account or API key.

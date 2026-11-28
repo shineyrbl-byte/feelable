@@ -7,7 +7,7 @@
 **Links**
 - Try it: https://feelable.vercel.app
 - Code: https://github.com/shineyrbl-byte/feelable
-- Video demo link: _(YouTube link)_
+- Video demo link: https://youtu.be/L5pQwsOxcV4
 
 **Image gallery (upload in this order, from ~/Downloads):** feelable-1-cover, 2-two-ai-models, 3-feel-it-now, 4-make-it-real, 5-people-pets-things, 6-honest-failure
 
