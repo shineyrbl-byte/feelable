@@ -38,13 +38,33 @@ export function boxLevel(t: Tactile, d: Detection): number {
   return vals[Math.floor(vals.length / 2)] ?? 0;
 }
 
+const listWords = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+const distanceWords: Record<string, string> = { nearest: 'right in front', near: 'close', middle: 'middle distance', far: 'further back', background: 'in the background' };
+
 const plural = (label: string, n: number) => (n === 1 ? `a ${label}` : `${n} ${label === 'person' ? 'people' : label.endsWith('s') ? label : label + 's'}`);
 
-/** One-sentence label for the Braille strip: "dog and person", "3 people", or a fallback. */
+const LIVING = new Set(['person', 'bird', 'cat', 'dog', 'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra', 'giraffe']);
+const area = (d: Detection) => (d.box.xmax - d.box.xmin) * (d.box.ymax - d.box.ymin);
+
+/** Labels ranked by how prominent they are: total box area × confidence, with people and animals weighted up. */
+export function rankLabels(items: Detection[]): { label: string; count: number }[] {
+  const m = new Map<string, { count: number; weight: number; living: boolean }>();
+  for (const d of items) {
+    const e = m.get(d.label) ?? { count: 0, weight: 0, living: false };
+    e.count++;
+    e.weight += area(d) * d.score;
+    // a person or animal that isn't tiny is almost always the subject, even on a big sofa
+    e.living ||= LIVING.has(d.label) && area(d) > 0.02;
+    m.set(d.label, e);
+  }
+  return [...m.entries()]
+    .sort((a, b) => Number(b[1].living) - Number(a[1].living) || b[1].weight - a[1].weight)
+    .map(([label, e]) => ({ label, count: e.count }));
+}
+
+/** Short label for the Braille strip: the two most prominent things, e.g. "cat and couch", "3 people". */
 export function shortLabel(items: Detection[], fallback = 'photo'): string {
-  const counts = new Map<string, number>();
-  for (const d of items) counts.set(d.label, (counts.get(d.label) ?? 0) + 1);
-  const parts = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([l, n]) => (n === 1 ? l : plural(l, n)));
+  const parts = rankLabels(items).slice(0, 2).map(({ label, count }) => (count === 1 ? label : plural(label, count)));
   return parts.length ? parts.join(' and ') : fallback;
 }
 
@@ -55,16 +75,21 @@ export function describeScene(t: Tactile, items: Detection[]): string {
   for (let i = 0; i < total; i++) if (t.levelOf[i] === 0) bg++;
   const parts: string[] = [];
   if (items.length) {
-    const ranked = items
+    // only the most prominent few: a list of 18 café chairs helps nobody
+    const keep = new Set(rankLabels(items).slice(0, 4).map((r) => r.label));
+    // one entry per kind (its biggest instance), so we don't say "the chair" four times
+    const seen = new Set<string>();
+    const shown = items.filter((d) => keep.has(d.label)).sort((a, b) => area(b) - area(a)).filter((d) => !seen.has(d.label) && !!seen.add(d.label));
+    const ranked = shown
       .map((d) => ({ d, lvl: boxLevel(t, d), cx: (d.box.xmin + d.box.xmax) / 2, cy: (d.box.ymin + d.box.ymax) / 2 }))
       .sort((a, b) => b.lvl - a.lvl);
-    const counts = new Map<string, number>();
-    for (const d of items) counts.set(d.label, (counts.get(d.label) ?? 0) + 1);
-    parts.push(`I found ${[...counts.entries()].map(([l, n]) => plural(l, n)).join(', ')}.`);
+    const top = rankLabels(items);
+    const more = top.length > 4 ? `, and ${top.length - 4} other kind${top.length - 4 === 1 ? '' : 's'} of thing` : '';
+    parts.push(`I found ${listWords(top.slice(0, 4).map((r) => plural(r.label, r.count)))}${more}.`);
     const first = ranked[0]!;
     parts.push(`Nearest is the ${first.d.label}, ${whereWords(first.cx, first.cy)}.`);
-    const others = ranked.slice(1, 4).map((r) => `the ${r.d.label} ${levelWords(r.lvl, t.levels)}, ${whereWords(r.cx, r.cy)}`);
-    if (others.length) parts.push(`Then ${others.join('; ')}.`);
+    const others = ranked.slice(1, 4).map((r) => `the ${r.d.label}, ${distanceWords[levelWords(r.lvl, t.levels)]}, ${whereWords(r.cx, r.cy)}`);
+    if (others.length) parts.push(`Behind it, ${others.join('; ')}.`);
   } else {
     parts.push('I couldn’t name any objects, but the shapes are still raised by distance.');
   }
