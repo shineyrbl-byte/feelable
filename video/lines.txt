@@ -1,0 +1,10 @@
+A caption can tell you there's a dog in a photo. It can't tell you where the dog is, which way it's facing, or what's in front of it. Feelable lets you feel the photo.
+Pick any photo. Two A I models run right here in your browser, and nothing is uploaded.
+The first, an object detector, finds what's in it. Here: a dog and a car.
+The second, Depth Anything, works out how far away every pixel is. Feelable reshapes that for fingers: a few distinct heights, raised outlines where the depth jumps, and a flat background.
+No printer? Feel it right now. Drag a finger across the picture. The pitch rises as things get nearer, outlines click, your phone buzzes, and it tells you what you're touching.
+Or ask it to describe the whole scene, nearest first.
+Then make it real: a watertight, 3 D printable relief, with a Braille label at standard size. There's also a swell paper print.
+It works on people, pets, rooms and everyday things. Here it finds a backpack, a person and a bicycle.
+And it's honest about failure. In an 1842 painting, it misses the black dog, and finds a cell phone. Paintings, glass and mirrors fool it, and the README documents each case.
+Feelable. Free, private, no account. Try it at feelable dot vercel dot app.

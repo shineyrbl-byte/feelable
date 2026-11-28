@@ -1,0 +1,72 @@
+1
+00:00:00,000 --> 00:00:02,752
+A caption can tell you there's a dog in a photo.
+
+2
+00:00:02,752 --> 00:00:07,567
+It can't tell you where the dog is, which way it's facing, or what's in front of it.
+
+3
+00:00:07,567 --> 00:00:10,059
+Feelable lets you feel the photo.
+
+4
+00:00:10,059 --> 00:00:21,666
+Pick any photo. Two AI models run right here in your browser, and nothing is uploaded.
+
+5
+00:00:21,666 --> 00:00:27,403
+The first, an object detector, finds what's in it. Here: a dog and a car.
+
+6
+00:00:27,403 --> 00:00:31,570
+The second, Depth Anything, works out how far away every pixel is.
+
+7
+00:00:31,570 --> 00:00:39,813
+Feelable reshapes that for fingers: a few distinct heights, raised outlines where the depth jumps, and a flat background.
+
+8
+00:00:39,813 --> 00:00:43,654
+No printer? Feel it right now. Drag a finger across the picture.
+
+9
+00:00:43,654 --> 00:00:50,917
+The pitch rises as things get nearer, outlines click, your phone buzzes, and it tells you what you're touching.
+
+10
+00:00:50,917 --> 00:00:54,844
+Or ask it to describe the whole scene, nearest first.
+
+11
+00:00:54,844 --> 00:01:00,747
+Then make it real: a watertight, 3D printable relief, with a Braille label at standard size.
+
+12
+00:01:00,747 --> 00:01:03,465
+There's also a swell-paper print.
+
+13
+00:01:03,465 --> 00:01:06,942
+It works on people, pets, rooms and everyday things.
+
+14
+00:01:06,942 --> 00:01:11,775
+Here it finds a backpack, a person and a bicycle.
+
+15
+00:01:11,775 --> 00:01:13,860
+And it's honest about failure.
+
+16
+00:01:13,860 --> 00:01:18,656
+In an 1842 painting, it misses the black dog, and finds a cell phone.
+
+17
+00:01:18,656 --> 00:01:24,331
+Paintings, glass and mirrors fool it, and the README documents each case.
+
+18
+00:01:24,331 --> 00:01:31,566
+Feelable. Free, private, no account. Try it at feelable.vercel.app.
+

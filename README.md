@@ -10,6 +10,15 @@ Everything runs in the browser. The photo is never uploaded, and there's no acco
 
 Built for **AI OpenBuild 2026**.
 
+![Feelable: photo, touch map, printable relief](docs/gallery/1-cover.png)
+
+## Gallery
+
+| | |
+|---|---|
+| ![Two AI models combined](docs/gallery/2-two-ai-models.png) | ![Feel it now](docs/gallery/3-feel-it-now.png) |
+| ![Make it real](docs/gallery/4-make-it-real.png) | ![Honest failure case](docs/gallery/6-honest-failure.png) |
+
 ## Who it's for
 
 - **Blind and low-vision people** who want to know what's *in* a photo (the family picture, the pet, the room), not just hear a one-line caption.
