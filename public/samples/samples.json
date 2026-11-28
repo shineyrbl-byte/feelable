@@ -1,0 +1,27 @@
+[
+ {
+  "file": "dog-in-car.jpg",
+  "name": "Dog in a car",
+  "alt": "A dog looking out of a car window"
+ },
+ {
+  "file": "man-with-bike.jpg",
+  "name": "Man with bike",
+  "alt": "A man standing beside his bicycle"
+ },
+ {
+  "file": "coffee.jpg",
+  "name": "Coffee",
+  "alt": "A cup of coffee on a caf\u00e9 table"
+ },
+ {
+  "file": "cat-on-sofa.jpg",
+  "name": "Cat on sofa",
+  "alt": "A black cat curled up on a sofa"
+ },
+ {
+  "file": "courbet-painting.jpg",
+  "name": "Painting (failure case)",
+  "alt": "Courbet's painted self-portrait with a black dog"
+ }
+]
