@@ -2,3 +2,8 @@ node_modules
 dist
 .DS_Store
 .vercel
+video/raw-*
+video/panels
+video/*.aiff
+video/*.wav
+video/*.mp4
