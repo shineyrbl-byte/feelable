@@ -1,11 +1,8 @@
-// The two on-device models. Both run in the browser with Transformers.js (ONNX Runtime Web):
+// The two on-device models, run in a Web Worker (src/worker.ts) with Transformers.js / ONNX Runtime Web:
 //  • Depth Anything V2 Small: how far away each pixel is (relative depth) → the shape of the relief
 //  • DETR ResNet-50: which objects are where (80 COCO classes) → what you're touching, the Braille label, the scene description
 // Weights download once from the Hugging Face Hub and are cached by the browser. The photo never leaves the device.
-import { pipeline, env, RawImage, type DepthEstimationPipeline, type ObjectDetectionPipeline } from '@huggingface/transformers';
 import type { Grid } from './tactile.ts';
-
-env.allowLocalModels = false;
 
 export const DEPTH_MODEL = 'onnx-community/depth-anything-v2-small';
 export const DETECT_MODEL = 'Xenova/detr-resnet-50';
@@ -13,76 +10,59 @@ export const DETECT_MODEL = 'Xenova/detr-resnet-50';
 export type Detection = { label: string; score: number; box: { xmin: number; ymin: number; xmax: number; ymax: number } }; // box in 0..1
 export type Progress = (what: 'depth' | 'objects', loadedMB: number, totalMB: number) => void;
 
-let depthP: Promise<DepthEstimationPipeline> | null = null;
-let detectP: Promise<ObjectDetectionPipeline> | null = null;
+type Reply = { id?: number; ok?: boolean; error?: string; type?: string; what?: 'depth' | 'objects'; loaded?: number; total?: number; [k: string]: unknown };
 
-const webgpu = async () => {
-  try {
-    const nav = navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } };
-    return !!(nav.gpu && (await nav.gpu.requestAdapter()));
-  } catch { return false; }
-};
+let worker: Worker | null = null;
+let nextId = 1;
+const pending = new Map<number, { resolve: (v: Reply) => void; reject: (e: Error) => void }>();
+let onProgress: Progress | undefined;
 
-/** Model files are big; on a flaky connection one failed request shouldn't end the session. */
-async function retry<T>(make: () => Promise<T>, tries = 3): Promise<T> {
-  let err: unknown;
-  for (let i = 0; i < tries; i++) {
-    try { return await make(); } catch (e) { err = e; await new Promise((r) => setTimeout(r, 1500 * (i + 1))); }
+function call(msg: Record<string, unknown>): Promise<Reply> {
+  if (!worker) {
+    worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = (e: MessageEvent<Reply>) => {
+      const m = e.data;
+      if (m.type === 'progress') { onProgress?.(m.what!, m.loaded ?? 0, m.total ?? 0); return; }
+      const p = pending.get(m.id!);
+      if (!p) return;
+      pending.delete(m.id!);
+      if (m.ok) p.resolve(m); else p.reject(new Error(m.error));
+    };
   }
-  throw err;
+  const id = nextId++;
+  return new Promise<Reply>((resolve, reject) => {
+    pending.set(id, { resolve, reject });
+    worker!.postMessage({ id, ...msg });
+  });
 }
 
-function tracker(what: 'depth' | 'objects', cb?: Progress) {
-  const files = new Map<string, { loaded: number; total: number }>();
-  return (p: { status: string; file?: string; loaded?: number; total?: number }) => {
-    if (p.status !== 'progress' || !p.file) return;
-    files.set(p.file, { loaded: p.loaded ?? 0, total: p.total ?? 0 });
-    let l = 0, t = 0;
-    for (const f of files.values()) { l += f.loaded; t += f.total; }
-    cb?.(what, l / 1e6, t / 1e6);
-  };
+export let depthDevice = 'wasm';
+
+export async function loadDepth(cb?: Progress) {
+  onProgress = cb;
+  depthDevice = String((await call({ type: 'load', what: 'depth' })).device);
 }
 
-export function loadDepth(cb?: Progress) {
-  depthP ??= (async () => {
-    const gpu = await webgpu();
-    const make = (device: 'webgpu' | 'wasm') =>
-      pipeline('depth-estimation', DEPTH_MODEL, { device, dtype: device === 'webgpu' ? 'fp16' : 'q8', progress_callback: tracker('depth', cb) }) as Promise<DepthEstimationPipeline>;
-    if (gpu) { try { return await retry(() => make('webgpu')); } catch (e) { console.warn('WebGPU depth failed, using CPU', e); } }
-    return retry(() => make('wasm'));
-  })();
-  depthP.catch(() => { depthP = null; });
-  return depthP;
-}
-
-export function loadDetector(cb?: Progress) {
-  detectP ??= retry(() => pipeline('object-detection', DETECT_MODEL, { device: 'wasm', dtype: 'q8', progress_callback: tracker('objects', cb) }) as Promise<ObjectDetectionPipeline>);
-  detectP.catch(() => { detectP = null; });
-  return detectP;
+export async function loadDetector(cb?: Progress) {
+  onProgress = cb;
+  await call({ type: 'load', what: 'objects' });
 }
 
 /** Relative depth, larger = nearer, at the model's output resolution. */
-export async function estimateDepth(img: RawImage | string): Promise<Grid & { ms: number }> {
-  const model = await loadDepth();
-  const t = performance.now();
-  const out = (await model(img)) as unknown as { predicted_depth: { dims: number[]; data: Float32Array } };
-  const d = out.predicted_depth;
-  const [h, w] = d.dims.slice(-2) as [number, number];
-  return { w, h, data: Float32Array.from(d.data), ms: performance.now() - t };
+export async function estimateDepth(image: string): Promise<Grid & { ms: number }> {
+  const r = await call({ type: 'depth', image });
+  depthDevice = String(r.device);
+  return { w: r.w as number, h: r.h as number, data: r.data as Float32Array, ms: r.ms as number };
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
-export async function detectObjects(img: RawImage | string, width: number, height: number, threshold = 0.7): Promise<{ items: Detection[]; ms: number }> {
-  const model = await loadDetector();
-  const t = performance.now();
-  const raw = (await model(img, { threshold })) as unknown as Detection[];
-  const items = raw.map((d) => ({
+export async function detectObjects(image: string, width: number, height: number, threshold = 0.7): Promise<{ items: Detection[]; ms: number }> {
+  const r = await call({ type: 'objects', image, threshold });
+  const items = (r.items as Detection[]).map((d) => ({
     label: d.label,
     score: d.score,
     box: { xmin: clamp01(d.box.xmin / width), ymin: clamp01(d.box.ymin / height), xmax: clamp01(d.box.xmax / width), ymax: clamp01(d.box.ymax / height) },
   }));
-  return { items, ms: performance.now() - t };
+  return { items, ms: r.ms as number };
 }
-
-export { RawImage };

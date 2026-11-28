@@ -1,5 +1,5 @@
 import './style.css';
-import { loadDepth, loadDetector, estimateDepth, detectObjects, DEPTH_MODEL, DETECT_MODEL, type Detection } from './ai.ts';
+import { loadDepth, loadDetector, estimateDepth, detectObjects, depthDevice, DEPTH_MODEL, DETECT_MODEL, type Detection } from './ai.ts';
 import { makeTactile, resize, DEFAULTS, type Grid, type Tactile, type TactileOptions } from './tactile.ts';
 import { toBraille, toUnicode } from './braille.ts';
 import { plateHeightmap, heightmapMesh, toSTL, PLATE_DEFAULTS } from './model3d.ts';
@@ -176,7 +176,7 @@ async function useImage(src: string, name: string) {
     drawStage();
     updatePlate();
     status(o.items.length ? `Ready. Found ${shortLabel(o.items)}.` : 'Ready. No objects named, but the shapes are there to feel.');
-    $('#timing').textContent = `Depth ${(S.timings.depth! / 1000).toFixed(1)} s · objects ${(o.ms / 1000).toFixed(1)} s, on this device`;
+    $('#timing').textContent = `Depth ${(S.timings.depth! / 1000).toFixed(1)} s (${depthDevice === 'webgpu' ? 'GPU' : 'CPU'}) · objects ${(o.ms / 1000).toFixed(1)} s (CPU), on this device`;
   } catch (e) {
     console.error(e);
     status(`Something went wrong running the model: ${e instanceof Error ? e.message : e}. Try reloading, or another browser.`);
