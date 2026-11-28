@@ -70,19 +70,21 @@ export function blur(src: Grid, r: number): Grid {
   return g;
 }
 
-/** Where neighbouring cells differ by more than `threshold`: the outlines of objects at different depths. */
-export function edgeMask(src: Grid, threshold: number): Uint8Array {
+/**
+ * Where depth jumps by more than `threshold` across `span` cells: the outlines of objects at different depths.
+ * Comparing cells a couple apart (not direct neighbours) catches real jumps even after light smoothing.
+ */
+export function edgeMask(src: Grid, threshold: number, span = 2): Uint8Array {
   const { w, h, data } = src;
   const m = new Uint8Array(w * h);
+  const mark = (a: number, b: number) => {
+    if (Math.abs(data[a]! - data[b]!) > threshold) m[data[a]! >= data[b]! ? a : b] = 1; // ridge on the nearer side
+  };
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
-      const v = data[y * w + x]!;
-      const r = x + 1 < w ? data[y * w + x + 1]! : v, d = y + 1 < h ? data[(y + 1) * w + x]! : v;
-      if (Math.abs(v - r) > threshold || Math.abs(v - d) > threshold) {
-        // mark the nearer side, so the ridge sits on the object's outline rather than in the background
-        const nearer = Math.abs(v - r) > threshold ? (v >= r ? y * w + x : y * w + x + 1) : v >= d ? y * w + x : (y + 1) * w + x;
-        m[nearer] = 1;
-      }
+      const i = y * w + x;
+      if (x + span < w) mark(i, i + span);
+      if (y + span < h) mark(i, i + span * w);
     }
   return m;
 }
@@ -109,9 +111,9 @@ export type Tactile = { height: Grid; levelOf: Uint8Array; edges: Uint8Array; le
  * Returns heights in 0..1 (multiply by the relief height in mm), each cell's level, and the edge mask.
  */
 export function makeTactile(depth: Grid, o: TactileOptions = DEFAULTS): Tactile {
-  let g = normalize(depth);
-  if (o.invert) g = { ...g, data: g.data.map((v) => 1 - v) };
-  g = blur(g, o.smooth);
+  let n = normalize(depth);
+  if (o.invert) n = { ...n, data: n.data.map((v) => 1 - v) };
+  const g = blur(n, o.smooth);
   const { w, h } = g;
   const levels = Math.max(0, Math.round(o.levels));
   const levelOf = new Uint8Array(w * h);
@@ -129,6 +131,7 @@ export function makeTactile(depth: Grid, o: TactileOptions = DEFAULTS): Tactile 
       height.data[i] = t;
     }
   }
-  const edges = o.edges ? dilate(edgeMask(g, o.edgeThreshold), w, h) : new Uint8Array(w * h);
+  // outlines come from a lightly smoothed copy: the heavy smoothing used for levels would blur the jumps away
+  const edges = o.edges ? dilate(edgeMask(blur(n, Math.min(1, o.smooth)), o.edgeThreshold), w, h) : new Uint8Array(w * h);
   return { height, levelOf, edges, levels: levels || 4 };
 }

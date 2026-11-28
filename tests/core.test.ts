@@ -83,3 +83,11 @@ test('label dots rise above the base, and the STL has the right size', () => {
   assert.equal(stl.byteLength, 84 + (tris.length / 9) * 50);
   assert.equal(new DataView(stl).getUint32(80, true), tris.length / 9);
 });
+
+test('outlines survive the default smoothing (regression: real photos produced zero ridges)', () => {
+  const t = makeTactile(scene(), DEFAULTS); // smooth: 2
+  let n = 0;
+  for (const v of t.edges) n += v;
+  assert.ok(n > 40, `expected a ridge around the box, got ${n} cells`);
+  assert.equal(t.edges[5 * 60 + 5], 0, 'flat far wall has no ridge');
+});
