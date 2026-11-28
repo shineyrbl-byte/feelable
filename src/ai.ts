@@ -23,6 +23,15 @@ const webgpu = async () => {
   } catch { return false; }
 };
 
+/** Model files are big; on a flaky connection one failed request shouldn't end the session. */
+async function retry<T>(make: () => Promise<T>, tries = 3): Promise<T> {
+  let err: unknown;
+  for (let i = 0; i < tries; i++) {
+    try { return await make(); } catch (e) { err = e; await new Promise((r) => setTimeout(r, 1500 * (i + 1))); }
+  }
+  throw err;
+}
+
 function tracker(what: 'depth' | 'objects', cb?: Progress) {
   const files = new Map<string, { loaded: number; total: number }>();
   return (p: { status: string; file?: string; loaded?: number; total?: number }) => {
@@ -39,15 +48,15 @@ export function loadDepth(cb?: Progress) {
     const gpu = await webgpu();
     const make = (device: 'webgpu' | 'wasm') =>
       pipeline('depth-estimation', DEPTH_MODEL, { device, dtype: device === 'webgpu' ? 'fp16' : 'q8', progress_callback: tracker('depth', cb) }) as Promise<DepthEstimationPipeline>;
-    if (gpu) { try { return await make('webgpu'); } catch { /* fall back to CPU */ } }
-    return make('wasm');
+    if (gpu) { try { return await retry(() => make('webgpu')); } catch (e) { console.warn('WebGPU depth failed, using CPU', e); } }
+    return retry(() => make('wasm'));
   })();
   depthP.catch(() => { depthP = null; });
   return depthP;
 }
 
 export function loadDetector(cb?: Progress) {
-  detectP ??= pipeline('object-detection', DETECT_MODEL, { device: 'wasm', dtype: 'q8', progress_callback: tracker('objects', cb) }) as Promise<ObjectDetectionPipeline>;
+  detectP ??= retry(() => pipeline('object-detection', DETECT_MODEL, { device: 'wasm', dtype: 'q8', progress_callback: tracker('objects', cb) }) as Promise<ObjectDetectionPipeline>);
   detectP.catch(() => { detectP = null; });
   return detectP;
 }
@@ -62,6 +71,8 @@ export async function estimateDepth(img: RawImage | string): Promise<Grid & { ms
   return { w, h, data: Float32Array.from(d.data), ms: performance.now() - t };
 }
 
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
 export async function detectObjects(img: RawImage | string, width: number, height: number, threshold = 0.7): Promise<{ items: Detection[]; ms: number }> {
   const model = await loadDetector();
   const t = performance.now();
@@ -69,7 +80,7 @@ export async function detectObjects(img: RawImage | string, width: number, heigh
   const items = raw.map((d) => ({
     label: d.label,
     score: d.score,
-    box: { xmin: d.box.xmin / width, ymin: d.box.ymin / height, xmax: d.box.xmax / width, ymax: d.box.ymax / height },
+    box: { xmin: clamp01(d.box.xmin / width), ymin: clamp01(d.box.ymin / height), xmax: clamp01(d.box.xmax / width), ymax: clamp01(d.box.ymax / height) },
   }));
   return { items, ms: performance.now() - t };
 }
