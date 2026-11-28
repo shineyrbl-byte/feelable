@@ -17,10 +17,10 @@ let depthDevice = 'wasm';
 
 const post = (m: unknown) => (self as unknown as Worker).postMessage(m);
 
-async function retry<T>(make: () => Promise<T>, tries = 3): Promise<T> {
+async function retry<T>(make: () => Promise<T>, tries = 5): Promise<T> {
   let err: unknown;
   for (let i = 0; i < tries; i++) {
-    try { return await make(); } catch (e) { err = e; await new Promise((r) => setTimeout(r, 1500 * (i + 1))); }
+    try { return await make(); } catch (e) { err = e; await new Promise((r) => setTimeout(r, 2000 * (i + 1))); }
   }
   throw err;
 }

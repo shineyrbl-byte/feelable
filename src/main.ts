@@ -60,6 +60,7 @@ $('#app').innerHTML = `
     </div>
     <div class="samples" id="samples" aria-label="Sample photos"></div>
     <p id="status" class="status" role="status" aria-live="polite"></p>
+    <button class="btn ghost" id="retry" hidden>↻ Try again</button>
   </section>
 
   <section class="card" id="explore" hidden aria-labelledby="h-explore">
@@ -145,9 +146,12 @@ $('#app').innerHTML = `
 
 // ---------------- photo in ----------------
 const status = (t: string) => { $('#status').textContent = t; };
+let lastPhoto: { src: string; name: string } | null = null;
 
 async function useImage(src: string, name: string) {
   S.error = '';
+  lastPhoto = { src, name };
+  $('#retry').hidden = true;
   const img = new Image();
   img.src = src;
   try { await img.decode(); } catch { status('That file couldn’t be opened as an image.'); return; }
@@ -192,7 +196,11 @@ async function useImage(src: string, name: string) {
   } catch (e) {
     if (stale()) return;
     console.error(e);
-    status(`Something went wrong running the model: ${e instanceof Error ? e.message : e}. Try reloading, or another browser.`);
+    const msg = e instanceof Error ? e.message : String(e);
+    status(/fetch|network/i.test(msg)
+      ? 'The model download was interrupted (the connection dropped). Anything already downloaded is kept.'
+      : `Something went wrong running the model: ${msg}. Try again, or another browser.`);
+    $('#retry').hidden = false;
   }
 }
 
@@ -206,6 +214,7 @@ function scaledCopy(img: HTMLImageElement, max: number): { url: string; w: numbe
   return { url: c.toDataURL('image/jpeg', 0.92), w: c.width, h: c.height };
 }
 
+$('#retry').addEventListener('click', () => { if (lastPhoto) void useImage(lastPhoto.src, lastPhoto.name); });
 $('#file').addEventListener('change', (e) => {
   const f = (e.target as HTMLInputElement).files?.[0];
   if (f) void useImage(URL.createObjectURL(f), f.name);
