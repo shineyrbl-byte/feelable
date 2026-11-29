@@ -2,6 +2,8 @@
 
 **Turn any photo into something you can touch.**
 
+> ✅ **Submitted to AI OpenBuild 2026** on 29 Nov 2026. Judges: open the [live app](https://feelable.vercel.app) and tap a sample photo (the first visit downloads about 70–95 MB of models, cached afterwards), or watch the [1:32 demo](https://youtu.be/L5pQwsOxcV4). Quick links: [the AI](#the-ai) · [inputs and outputs](#representative-inputs-and-outputs) · [testing](#testing) · [limitations](#limitations-and-failure-cases) · [credits](#built-with) · [team](#team).
+
 **Try it → https://feelable.vercel.app** (free, no account; works best in Chrome or Edge)
 
 **▶️ Demo video (1:32) → https://youtu.be/L5pQwsOxcV4**

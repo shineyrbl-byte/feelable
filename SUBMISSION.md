@@ -1,5 +1,7 @@
 # Devpost submission: AI OpenBuild 2026
 
+> ✅ Submitted 29 Nov 2026 · solo entry · results pending.
+
 **Project name:** Feelable
 
 **Tagline:** Turn any photo into something you can touch. On-device AI shapes it into a 3D-printable relief with Braille, or lets you feel it now.
